@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://api.deepseek.com; font-src 'self'">
+  <title>AI 聊天台 · 静态版</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <noscript><div class="noscript">这个页面需要 JavaScript 才能使用。</div></noscript>
+
+  <section id="setup-view" class="login-view" aria-labelledby="setup-title">
+    <form id="setup-form" class="login-card" autocomplete="off">
+      <div class="login-mark" aria-hidden="true">AI</div>
+      <h1 id="setup-title">AI 聊天台</h1>
+      <p class="login-sub">静态版：没有服务器，API Key 只从这台浏览器直接发给 DeepSeek。</p>
+      <label class="field-label" for="setup-key">API Key</label>
+      <input id="setup-key" class="code-input" type="password" autocomplete="off"
+             autocapitalize="off" spellcheck="false" placeholder="粘贴上游 API Key" required>
+      <label class="field-label" for="setup-model">模型</label>
+      <select id="setup-model" class="text-input">
+        <option value="deepseek-chat">deepseek-chat（默认）</option>
+        <option value="deepseek-reasoner">deepseek-reasoner</option>
+      </select>
+      <label class="remember-row">
+        <input id="remember-key" type="checkbox">
+        <span>记住这台设备</span>
+      </label>
+      <p class="remember-risk">默认不勾：key 只放本次标签页，关掉就没了。勾了会写进 localStorage，公用电脑不要勾。</p>
+      <button id="setup-btn" class="primary-btn" type="submit">开始聊天</button>
+      <p id="setup-error" class="form-error" role="alert" hidden></p>
+      <p class="login-foot">这个页面没有后端，没有访问口令。页面只从本目录加载 JS/CSS，不引 CDN；密钥也不会写进页面源码。</p>
+    </form>
+  </section>
+
+  <div id="app-view" class="app static-app" hidden>
+    <header class="topbar">
+      <div class="title-wrap">
+        <h2>AI 聊天台</h2>
+        <span id="model-badge" class="model-badge"></span>
+      </div>
+      <button id="settings-btn" class="ghost-btn" type="button">设置</button>
+      <button id="clear-key-btn" class="ghost-btn" type="button">清密钥</button>
+    </header>
+
+    <div id="messages" class="messages" aria-label="聊天消息"></div>
+
+    <div id="error-banner" class="error-banner" role="alert" hidden>
+      <span id="error-text"></span>
+      <button id="error-close" class="error-close" type="button" aria-label="关闭提示">×</button>
+    </div>
+
+    <form id="composer" class="composer">
+      <textarea id="input" rows="1" placeholder="输入消息…（Enter 发送，Shift+Enter 换行）"
+                aria-label="输入消息" autocomplete="off"></textarea>
+      <button id="send-btn" class="send-btn" type="submit">发送</button>
+      <button id="stop-btn" class="stop-btn" type="button" hidden>停止</button>
+    </form>
+    <p class="composer-note">静态版：对话不离开这台浏览器；刷新会清空对话。</p>
+  </div>
+
+  <div id="settings-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-head">
+        <h2 id="settings-title">设置</h2>
+        <button id="settings-close" class="icon-btn" type="button" aria-label="关闭设置">×</button>
+      </div>
+      <label class="field-label" for="settings-model">模型</label>
+      <select id="settings-model" class="text-input">
+        <option value="deepseek-chat">deepseek-chat</option>
+        <option value="deepseek-reasoner">deepseek-reasoner</option>
+      </select>
+      <p class="hint">模型名保存在本机，下一条消息生效。</p>
+      <div class="settings-divider"></div>
+      <h3 class="settings-subtitle">记忆</h3>
+      <p class="hint">只存在这台浏览器的 localStorage，聊天时拼进 system prompt。换电脑/清缓存就没了。</p>
+      <div id="memory-list" class="memory-list"></div>
+      <div class="memory-add">
+        <input id="memory-input" class="text-input" type="text" maxlength="500"
+               placeholder="加一条想让它记住的小事" autocomplete="off">
+        <button id="memory-add-btn" class="ghost-btn" type="button">加一条</button>
+      </div>
+      <p id="memory-status" class="hint" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button id="clear-all-btn" class="ghost-btn" type="button">清除本机数据</button>
+        <button id="settings-save" class="primary-btn" type="button">保存模型</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="persona.js"></script>
+  <script src="sse.js"></script>
+  <script src="markdown.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
