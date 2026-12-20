@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://api.deepseek.com; font-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://api.deepseek.com https://*.wikipedia.org https:; font-src 'self'">
   <title>AI 聊天台 · 静态版</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -36,30 +36,74 @@
     </form>
   </section>
 
-  <div id="app-view" class="app static-app" hidden>
-    <header class="topbar">
-      <div class="title-wrap">
-        <h2>AI 聊天台</h2>
-        <span id="model-badge" class="model-badge"></span>
+  <div id="app-view" class="app" hidden>
+    <aside id="sidebar" class="sidebar" aria-label="会话列表">
+      <div class="sidebar-head">
+        <span class="brand"><span class="brand-dot" aria-hidden="true"></span>AI 聊天台</span>
+        <button id="new-chat" class="icon-btn" type="button" title="新建会话" aria-label="新建会话">＋</button>
       </div>
-      <button id="settings-btn" class="ghost-btn" type="button">设置</button>
-      <button id="clear-key-btn" class="ghost-btn" type="button">清密钥</button>
-    </header>
+      <input id="session-search" class="session-search" type="search" placeholder="搜索会话" autocomplete="off">
+      <div id="session-list" class="session-list"></div>
+      <div class="sidebar-foot">
+        <button id="settings-btn" class="text-btn" type="button">设置</button>
+        <button id="sidebar-clear-btn" class="text-btn" type="button">清数据</button>
+      </div>
+    </aside>
+    <div id="backdrop" class="backdrop" hidden></div>
 
-    <div id="messages" class="messages" aria-label="聊天消息"></div>
+    <main class="main">
+      <header class="topbar">
+        <button id="menu-btn" class="icon-btn menu-btn" type="button" title="收起/打开会话栏" aria-label="收起或打开会话栏">☰</button>
+        <div class="title-wrap">
+          <h2 id="chat-title">新会话</h2>
+          <span id="model-badge" class="model-badge"></span>
+        </div>
+        <button id="template-btn" class="ghost-btn" type="button">模板</button>
+        <button id="rename-btn" class="ghost-btn" type="button">改名</button>
+      </header>
 
-    <div id="error-banner" class="error-banner" role="alert" hidden>
-      <span id="error-text"></span>
-      <button id="error-close" class="error-close" type="button" aria-label="关闭提示">×</button>
-    </div>
+      <div id="messages" class="messages" aria-label="聊天消息"></div>
 
-    <form id="composer" class="composer">
-      <textarea id="input" rows="1" placeholder="输入消息…（Enter 发送，Shift+Enter 换行）"
-                aria-label="输入消息" autocomplete="off"></textarea>
-      <button id="send-btn" class="send-btn" type="submit">发送</button>
-      <button id="stop-btn" class="stop-btn" type="button" hidden>停止</button>
-    </form>
-    <p class="composer-note">静态版：对话不离开这台浏览器；刷新会清空对话。</p>
+      <div id="long-hint" class="long-hint" hidden>
+        <span>这个会话有点长了，开新的？</span>
+        <button id="long-new" class="ghost-btn" type="button">开新会话</button>
+      </div>
+
+      <div id="attachments" class="attachments" hidden>
+        <div class="attachments-head">
+          <span>附件</span>
+          <button id="clear-attachments" class="text-btn" type="button">清空附件</button>
+        </div>
+        <div id="attachment-list" class="attachment-list"></div>
+        <p class="attachment-note">单个文本 ≤ 200 KB；每次最多 3 个；PDF / 图片暂不支持。</p>
+      </div>
+
+      <div id="error-banner" class="error-banner" role="alert" hidden>
+        <span id="error-text"></span>
+        <button id="error-close" class="error-close" type="button" aria-label="关闭提示">×</button>
+      </div>
+
+      <form id="composer" class="composer composer-stack">
+        <div class="composer-tools">
+          <label class="search-toggle" title="只查摘要，不读整页">
+            <input id="search-toggle" type="checkbox">
+            <span>联网</span>
+          </label>
+          <button id="attach-btn" class="ghost-btn" type="button">附件</button>
+          <input id="file-input" type="file" multiple hidden
+                 accept=".txt,.md,.csv,.json,.html,.log,.srt">
+          <span id="search-status" class="composer-status" aria-live="polite"></span>
+        </div>
+        <p id="search-note" class="search-note" hidden>联网只拿搜索摘要/百科条目，读不到整页正文，结果可能过时或不相关。不要把它当“读完整篇文章”。</p>
+        <div class="composer-row">
+          <textarea id="input" rows="1" placeholder="输入消息…（Enter 发送，Shift+Enter 换行）"
+                    aria-label="输入消息" autocomplete="off"></textarea>
+          <button id="send-btn" class="send-btn" type="submit">发送</button>
+          <button id="stop-btn" class="stop-btn" type="button" hidden>停止</button>
+        </div>
+      </form>
+      <p class="composer-note">静态版：对话和附件保存在本机浏览器；刷新会回到当前会话。</p>
+    </main>
   </div>
 
   <div id="settings-modal" class="modal" hidden>
@@ -74,9 +118,13 @@
         <option value="deepseek-reasoner">deepseek-reasoner</option>
       </select>
       <p class="hint">模型名保存在本机，下一条消息生效。</p>
+      <label class="field-label" for="search-instance">自定义 SearxNG 实例（可选）</label>
+      <input id="search-instance" class="text-input" type="url" spellcheck="false"
+             placeholder="https://searx.example.com">
+      <p class="hint">留空默认用中文维基百科搜索（只取摘要）。实例必须允许浏览器跨域；填错会在发送时提示失败。</p>
       <div class="settings-divider"></div>
       <h3 class="settings-subtitle">记忆</h3>
-      <p class="hint">只存在这台浏览器的 localStorage，聊天时拼进 system prompt。换电脑/清缓存就没了。</p>
+      <p class="hint">记忆只存在这台浏览器（localStorage），不上传；换设备或清缓存就没了。</p>
       <div id="memory-list" class="memory-list"></div>
       <div class="memory-add">
         <input id="memory-input" class="text-input" type="text" maxlength="500"
@@ -84,9 +132,60 @@
         <button id="memory-add-btn" class="ghost-btn" type="button">加一条</button>
       </div>
       <p id="memory-status" class="hint" aria-live="polite"></p>
+      <label class="field-label" for="memory-import">批量导入（每行一条，`- ` 会自动去掉）</label>
+      <textarea id="memory-import" class="text-input memory-import"
+                placeholder="- （示例）他喜欢……&#10;- （示例）最近在准备……"></textarea>
+      <div class="memory-actions">
+        <button id="memory-import-btn" class="ghost-btn" type="button">导入</button>
+        <button id="memory-export-btn" class="ghost-btn" type="button">导出记忆</button>
+        <button id="memory-clear-btn" class="ghost-btn" type="button">清空记忆</button>
+        <button id="memory-reunlock-btn" class="ghost-btn" type="button">重新解锁</button>
+      </div>
+      <div class="settings-divider"></div>
+      <h3 class="settings-subtitle">导出</h3>
+      <div class="export-row">
+        <button id="export-current" class="ghost-btn" type="button">当前会话 .md</button>
+        <button id="export-all" class="ghost-btn" type="button">全部会话 .md</button>
+      </div>
       <div class="modal-actions">
-        <button id="clear-all-btn" class="ghost-btn" type="button">清除本机数据</button>
-        <button id="settings-save" class="primary-btn" type="button">保存模型</button>
+        <button id="clear-key-btn" class="ghost-btn" type="button">清密钥</button>
+        <button id="clear-all-btn" class="ghost-btn" type="button">清除本站数据</button>
+        <button id="settings-save" class="primary-btn" type="button">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="templates-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="templates-title">
+      <div class="modal-head">
+        <h2 id="templates-title">提示词模板</h2>
+        <button id="templates-close" class="icon-btn" type="button" aria-label="关闭模板">×</button>
+      </div>
+      <div id="template-list" class="template-list"></div>
+      <div class="memory-add">
+        <input id="template-input" class="text-input" type="text" maxlength="500"
+               placeholder="新增一个模板" autocomplete="off">
+        <button id="template-add-btn" class="ghost-btn" type="button">添加</button>
+      </div>
+      <p id="template-status" class="hint" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div id="memory-unlock-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="memory-unlock-title">
+      <div class="modal-head">
+        <h2 id="memory-unlock-title">记忆口令</h2>
+        <button id="memory-unlock-close" class="icon-btn" type="button" aria-label="关闭记忆口令">×</button>
+      </div>
+      <p class="hint">记忆是加密的，口令不对解不开，忘了口令只能重设——把口令记牢。</p>
+      <p class="hint">输入口令后会在本机解密并写入 localStorage；不输入也可以先跳过。</p>
+      <label class="field-label" for="memory-passphrase">记忆口令</label>
+      <input id="memory-passphrase" class="code-input" type="password" autocomplete="off"
+             autocapitalize="off" spellcheck="false" placeholder="输入记忆口令">
+      <p id="memory-unlock-error" class="form-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button id="memory-unlock-skip" class="ghost-btn" type="button">先跳过</button>
+        <button id="memory-unlock-submit" class="primary-btn" type="button">解锁</button>
       </div>
     </div>
   </div>
