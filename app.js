@@ -27,6 +27,8 @@
     setupView: document.getElementById('setup-view'),
     setupForm: document.getElementById('setup-form'),
     setupKey: document.getElementById('setup-key'),
+    setupMemory: document.getElementById('setup-passphrase'),
+    setupMemoryStatus: document.getElementById('setup-memory-status'),
     setupModel: document.getElementById('setup-model'),
     setupBtn: document.getElementById('setup-btn'),
     setupError: document.getElementById('setup-error'),
@@ -420,11 +422,23 @@
   function showSetup(message) {
     closeSettings();
     closeTemplates();
+    closeMemoryUnlock();
     els.appView.hidden = true;
     els.setupView.hidden = false;
     els.setupKey.value = '';
     els.setupModel.value = state.model;
     els.remember.checked = Boolean(storageGet(localStorage, LOCAL_KEY));
+    if (memoryFromStorage) {
+      els.setupMemory.value = '';
+      els.setupMemory.disabled = true;
+      els.setupMemory.placeholder = '已解锁（本机已有记忆）';
+      els.setupMemoryStatus.textContent = '本机已有解密后的记忆，无需再输口令；点开始即可。';
+    } else {
+      els.setupMemory.disabled = false;
+      els.setupMemory.value = '';
+      els.setupMemory.placeholder = '输入记忆口令';
+      els.setupMemoryStatus.textContent = '首次进入需要输入记忆口令；口令不对解不开。';
+    }
     setSetupError(message || '');
     setTimeout(() => els.setupKey.focus(), 30);
   }
@@ -835,7 +849,7 @@
     }
   }
 
-  function setup(event) {
+  async function setup(event) {
     event.preventDefault();
     const value = els.setupKey.value.trim();
     if (!/^sk-[A-Za-z0-9._-]{8,200}$/.test(value)) {
@@ -843,10 +857,41 @@
       els.setupKey.focus();
       return;
     }
+    if (!memoryFromStorage) {
+      const passphrase = els.setupMemory.value;
+      if (!passphrase) {
+        setSetupError('请输入记忆口令。');
+        els.setupMemory.focus();
+        return;
+      }
+      const seed = await loadSeed();
+      if (!seed) {
+        setSetupError('找不到 memory-seed.json（离线或 file:// 可能取不到），无法解锁记忆。');
+        return;
+      }
+      let parsed;
+      try {
+        parsed = await decryptSeed(seed, passphrase);
+      } catch (error) {
+        if (error && error.message === 'no-webcrypto') setSetupError('当前环境不支持 Web Crypto（需要 HTTPS 或 localhost）。');
+        else if (error && error.message === 'bad-seed') setSetupError('memory-seed.json 格式不对。');
+        else setSetupError('记忆口令不对，未进入。');
+        els.setupMemory.focus();
+        return;
+      }
+      if (!Array.isArray(parsed)) {
+        setSetupError('记忆种子的内容不是数组。');
+        return;
+      }
+      memory = normalizeMemory(parsed);
+      saveMemory();
+      memoryFromStorage = true;
+    }
     state.model = els.setupModel.value;
     saveKey(value, els.remember.checked);
     saveState();
     els.setupKey.value = '';
+    els.setupMemory.value = '';
     setSetupError('');
     enterChat();
   }
@@ -1094,7 +1139,8 @@
     };
     state.currentId = state.sessions[0].id;
     saveState();
-    saveMemory();
+    storageRemove(localStorage, MEMORY_KEY);
+    memoryFromStorage = false;
     closeSettings();
     showSetup('本站数据已清除。');
   }
@@ -1392,9 +1438,8 @@
     loadState();
     loadMemory();
     key = currentKey();
-    if (key) enterChat();
+    if (key && memoryFromStorage) enterChat();
     else showSetup();
-    maybePromptMemory();
   }
 
   boot();
